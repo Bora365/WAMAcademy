@@ -32,7 +32,8 @@ body.wam-ui textarea.form-control {
 }
 
 /* Select ayrı blok: genel input kuralındaki padding shorthand chevron boşluğunu ezmesin */
-body.wam-ui select:is(.form-select, .custom-select, .form-control) {
+body.wam-ui select:is(.form-select, .custom-select, .form-control),
+body.wam-ui button.form-select.dropdown-toggle {
     min-height: var(--wam-ctl-h);
     max-width: 100%;
     padding: 0 40px 0 var(--wam-ctl-pad-x);
@@ -54,6 +55,70 @@ body.wam-ui select:is(.form-select, .custom-select, .form-control) {
         background-color var(--wam-dur-ctl) var(--wam-ease);
 }
 
+/* Eğitim biçimi choicedropdown + WAM dönüştürülmüş select tetikleyicisi */
+body.wam-ui button.form-select.dropdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    box-shadow: none;
+}
+
+body.wam-ui button.form-select.dropdown-toggle::after {
+    content: none;
+}
+
+body.wam-ui .wam-choice-select {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+body.wam-ui .fdate_selector .wam-choice-select,
+body.wam-ui .felement[data-fieldtype="date_time_selector"] .wam-choice-select,
+body.wam-ui .felement[data-fieldtype="date_selector"] .wam-choice-select {
+    width: auto;
+    min-width: 4.5rem;
+}
+
+body.wam-ui .wam-choice-select > .dropdown-menu,
+body.wam-ui [data-form-controls] > .dropdown-menu.dialog-small {
+    min-width: max(100%, 220px);
+    max-width: min(420px, calc(100vw - 24px));
+    padding: 0;
+}
+
+body.wam-ui .wam-choice-select .choicelist,
+body.wam-ui [data-form-controls] .choicelist {
+    max-height: min(50vh, 320px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+body.wam-ui .wam-choice-select .dropdown-item-outline,
+body.wam-ui [data-form-controls] .choicelist .dropdown-item-outline {
+    gap: var(--wam-space-2);
+    margin-bottom: 4px;
+    color: var(--wam-ink);
+}
+
+body.wam-ui .wam-choice-select .dropdown-item-outline.selected,
+body.wam-ui [data-form-controls] .choicelist .dropdown-item-outline.selected {
+    border-color: var(--wam-primary);
+    background: var(--wam-ctl-selected-bg);
+}
+
+body.wam-ui .wam-choice-select .option-name a,
+body.wam-ui [data-form-controls] .choicelist .option-name a {
+    color: var(--wam-ink);
+    text-decoration: none;
+}
+
+body.wam-ui .wam-choice-select .option-select-indicator .icon,
+body.wam-ui [data-form-controls] .choicelist .option-select-indicator .icon {
+    color: var(--wam-primary);
+}
+
 /* Çoklu / listbox: chevron yok */
 body.wam-ui select:is(.form-select, .custom-select, .form-control)[multiple],
 body.wam-ui select:is(.form-select, .custom-select, .form-control)[size]:not([size="1"]) {
@@ -68,6 +133,7 @@ body.wam-ui :is(
     select.form-select,
     select.custom-select,
     select.form-control,
+    button.form-select.dropdown-toggle,
     textarea.form-control
 ):hover:not(:disabled):not(:focus):not([readonly]) {
     border-color: var(--wam-muted);
@@ -78,8 +144,10 @@ body.wam-ui :is(
     select.form-select,
     select.custom-select,
     select.form-control,
+    button.form-select.dropdown-toggle,
     textarea.form-control
-):focus {
+):focus,
+body.wam-ui button.form-select.dropdown-toggle[aria-expanded="true"] {
     border-color: var(--wam-ctl-open-border);
     box-shadow: var(--wam-focus);
     outline: 0;
@@ -91,6 +159,7 @@ body.wam-ui :is(
     select.form-select,
     select.custom-select,
     select.form-control,
+    button.form-select.dropdown-toggle,
     textarea.form-control
 ):disabled,
 body.wam-ui input.form-control[readonly] {

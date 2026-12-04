@@ -50,6 +50,10 @@ final class demo_env {
         ['username' => 'mock_ayse', 'firstname' => 'Ayşe', 'lastname' => 'Yılmaz'],
         ['username' => 'mock_kerem', 'firstname' => 'Kerem', 'lastname' => 'Demir'],
         ['username' => 'mock_selin', 'firstname' => 'Selin', 'lastname' => 'Kara'],
+        ['username' => 'mock_ege', 'firstname' => 'Ege', 'lastname' => 'Aydın'],
+        ['username' => 'mock_deniz', 'firstname' => 'Deniz', 'lastname' => 'Aksoy'],
+        ['username' => 'mock_merve', 'firstname' => 'Merve', 'lastname' => 'Şen'],
+        ['username' => 'mock_can', 'firstname' => 'Can', 'lastname' => 'Yücel'],
     ];
 
 

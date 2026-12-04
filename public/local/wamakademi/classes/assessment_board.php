@@ -189,6 +189,7 @@ class assessment_board {
         $reporturl = $canreport
             ? (new \moodle_url('/local/wamakademi/eval_report.php', [
                 'courseid' => (int)$course->id,
+                'kind' => 'assign',
                 'cmid' => (int)$cm->id,
             ]))->out(false)
             : '';
@@ -316,6 +317,7 @@ class assessment_board {
         $reporturl = $canreport
             ? (new \moodle_url('/local/wamakademi/eval_report.php', [
                 'courseid' => (int)$course->id,
+                'kind' => 'quiz',
                 'cmid' => (int)$cm->id,
             ]))->out(false)
             : '';

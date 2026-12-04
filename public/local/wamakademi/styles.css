@@ -76,8 +76,8 @@
     display: flex;
     align-items: center;
     gap: 16px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 15px;
     padding: 20px;
 }
@@ -140,8 +140,8 @@
 }
 
 .wam-course-card {
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 16px;
     overflow: hidden;
 }
@@ -215,8 +215,8 @@
 }
 
 .wam-recommended-card {
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 14px;
     padding: 18px;
     min-height: 105px;
@@ -234,8 +234,8 @@
 }
 
 .wam-sidebar {
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 16px;
     padding: 20px;
     align-self: start;
@@ -579,8 +579,8 @@ body.path-local-wamakademi {
 
     padding: 22px 24px;
 
-    background: #fff;
-    border: 1px solid #e7ebf1;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 15px;
 
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
@@ -998,9 +998,9 @@ body.path-local-wamakademi #region-main {
 }
 
 .wam-timeline-card {
-    background: #fff;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
 
-    border: 1px solid #e5e9f0;
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 16px;
 
     padding: 24px;
@@ -1890,8 +1890,8 @@ body.path-local-wamakademi .wam-hero {
     display: flex;
     flex-direction: column;
 
-    background: #fff;
-    border: 1px solid #e5e9f0;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 15px;
 
     box-shadow: 0 4px 14px rgba(15, 23, 42, .045);
@@ -2336,9 +2336,9 @@ body.path-local-wamakademi .wam-catalog-hero {
 .wam-calendar-month-card,
 .wam-calendar-list-card,
 .wam-calendar-day-panel {
-    background: #fff;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
 
-    border: 1px solid #e5e9f0;
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 14px;
 
     box-shadow:
@@ -2876,9 +2876,7 @@ body.path-local-wamakademi .wam-calendar-event.end::before {
 
 body.wam-catalog-body .wam-top-nav .wam-nav-catalog,
 body.wam-my-courses-body .wam-top-nav .wam-nav-mycourses,
-body.wam-calendar-body .wam-top-nav .wam-nav-calendar,
-body.wam-assignments-body .wam-top-nav .wam-nav-assignments,
-body.wam-quizzes-body .wam-top-nav .wam-nav-quizzes {
+body.wam-calendar-body .wam-top-nav .wam-nav-calendar {
     color: #315cf4 !important;
     font-weight: 700 !important;
     position: relative;
@@ -2886,9 +2884,7 @@ body.wam-quizzes-body .wam-top-nav .wam-nav-quizzes {
 
 body.wam-catalog-body .wam-top-nav .wam-nav-catalog::after,
 body.wam-my-courses-body .wam-top-nav .wam-nav-mycourses::after,
-body.wam-calendar-body .wam-top-nav .wam-nav-calendar::after,
-body.wam-assignments-body .wam-top-nav .wam-nav-assignments::after,
-body.wam-quizzes-body .wam-top-nav .wam-nav-quizzes::after {
+body.wam-calendar-body .wam-top-nav .wam-nav-calendar::after {
     content: "";
     position: absolute;
     left: 0;
@@ -2897,6 +2893,13 @@ body.wam-quizzes-body .wam-top-nav .wam-nav-quizzes::after {
     height: 3px;
     background: #315cf4;
     border-radius: 999px;
+}
+
+/* Değerlendirme: aktif alt çizgi wam-base inset shadow ile; caret Bootstrap ::after'da kalır. */
+body.wam-assignments-body .wam-top-nav .wam-nav-assess__btn,
+body.wam-quizzes-body .wam-top-nav .wam-nav-assess__btn {
+    color: #fff !important;
+    font-weight: 700 !important;
 }
 
 /* =========================================================
@@ -3311,8 +3314,8 @@ body.wam-my-courses-body .main-inner {
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
-    background: var(--wam-surface);
-    border: 1px solid var(--wam-border);
+    background: var(--wam-card-wash, var(--wam-surface));
+    border: 1px solid var(--wam-card-wash-border, var(--wam-border));
     border-radius: var(--wam-radius);
     box-shadow: var(--wam-shadow);
 }

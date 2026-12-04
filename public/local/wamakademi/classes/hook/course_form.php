@@ -13,6 +13,9 @@ class course_form {
     public static function after_definition(\core_course\hook\after_form_definition $hook): void {
         $mform = $hook->mform;
         $course = $hook->formwrapper->get_course();
+        // Form açılmadan önce departman kategorileri hazır olsun.
+        \local_wamakademi\departments::ensure();
+        self::relabel_department($mform);
         self::replace_course_image($mform, $course);
         if (!$mform->elementExists('idnumber')) {
             return;
@@ -27,6 +30,18 @@ class course_form {
             get_string('coursenumberauto', 'local_wamakademi')
         );
         $mform->insertElementBefore($info, 'idnumber');
+    }
+
+    /**
+     * Moodle kategori alanını departman seçimi olarak etiketler.
+     *
+     * @param \MoodleQuickForm $mform
+     */
+    private static function relabel_department(\MoodleQuickForm $mform): void {
+        if (!$mform->elementExists('category')) {
+            return;
+        }
+        $mform->getElement('category')->setLabel(get_string('department', 'local_wamakademi'));
     }
 
     /**

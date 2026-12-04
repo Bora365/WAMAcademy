@@ -93,6 +93,34 @@ function local_wamakademi_edit_profile_url(stdClass $user, bool $iscurrentuser, 
 }
 
 /**
+ * Ana sayfa ve Eğitimlerim listesi.
+ * Site yöneticisi kayıtsız olsa da görünür eğitimlerin tümünü görür.
+ *
+ * @param int $userid
+ * @param string $fields
+ * @return array
+ */
+function local_wamakademi_courses_for_listing(int $userid, string $fields): array {
+    global $DB, $USER;
+
+    $showall = (int)$USER->id === $userid
+        && is_siteadmin($USER)
+        && !local_wamakademi_switched_roleid();
+    if (!$showall) {
+        return enrol_get_users_courses($userid, true, $fields);
+    }
+
+    $courses = $DB->get_records_select(
+        'course',
+        'id <> :siteid AND visible = 1',
+        ['siteid' => SITEID],
+        'fullname ASC',
+        $fields
+    );
+    return $courses ?: [];
+}
+
+/**
  * Yan paneldeki etkin bağlantının kimliği (yalnızca birebir rota eşleşmesi).
  *
  * @return string home|catalog|mycourses|calendar|dashboard veya eşleşme yoksa boş dize
@@ -354,6 +382,14 @@ function local_wamakademi_menu_config(): array {
         }
         // Site yönetimi: çarkta kısa yol + (yetkiliyse) yan panel Yönetim grubu.
         // Koşul, Moodle birincil gezinmesindeki "Site yönetimi" düğümüyle aynıdır.
+        if (is_siteadmin($USER) && !local_wamakademi_switched_roleid()) {
+            $adminitems[] = [
+                'id' => 'definitions',
+                'label' => get_string('definitionstitle', 'local_wamakademi'),
+                'url' => (new moodle_url('/local/wamakademi/definitions.php'))->out(false),
+                'action' => false,
+            ];
+        }
         if (local_wamakademi_user_sees_siteadmin()) {
             $adminitems[] = [
                 'id' => 'admin',
@@ -1324,6 +1360,7 @@ function local_wamakademi_course_config(): array {
         'coursesearchclear', 'courseadvancedfilters', 'courseinitials', 'courseindexshort', 'menuuploadvideo',
         'menueditcourse', 'menuaddcontent', 'menuaddassign', 'menuaddquiz', 'menuaddsectionprompt',
         'menuaddsectionback', 'participantsedit', 'participantssave', 'participantsediting',
+        'participantswithselected', 'participantschooseaction',
     ];
     $strings = [];
     foreach ($keys as $key) {
@@ -1677,6 +1714,10 @@ function local_wamakademi_before_http_headers() {
 
     $PAGE->add_body_class('wam-ui');
 
+    if ($PAGE->url->compare(new moodle_url('/reportbuilder/index.php'), URL_MATCH_BASE)) {
+        $PAGE->requires->css(local_wamakademi_asset_url('/local/wamakademi/css/wam-report.css'));
+    }
+
     if (local_wamakademi_is_student_view()) {
         $PAGE->add_body_class('wam-student-view');
     }
@@ -1749,12 +1790,20 @@ function local_wamakademi_before_standard_html_head() {
         $PAGE->requires->css(new moodle_url($csspath, [
             'v' => filemtime($logincss),
         ]));
-        // Yerel kısayollar: yalnızca localhost. Canlıya taşınmaz.
+        // Yerel kısayollar (Admin/Eğitmen/Öğrenci): yalnızca localhost. Canlıda asla yüklenmez.
         $host = parse_url($CFG->wwwroot, PHP_URL_HOST);
+        $islocaldev = in_array($host, ['localhost', '127.0.0.1'], true);
         $devlogin = __DIR__ . '/js/login_dev.js';
-        if (is_readable($devlogin) && in_array($host, ['localhost', '127.0.0.1'], true)) {
+        if ($islocaldev && is_readable($devlogin)) {
             $PAGE->requires->js(new moodle_url('/local/wamakademi/js/login_dev.js', [
                 'v' => filemtime($devlogin),
+            ]));
+        }
+        // Microsoft giriş düğmesi yalnızca yerel demoda.
+        $mslogin = __DIR__ . '/js/microsoft_login.js';
+        if ($islocaldev && is_readable($mslogin)) {
+            $PAGE->requires->js(new moodle_url('/local/wamakademi/js/microsoft_login.js', [
+                'v' => filemtime($mslogin),
             ]));
         }
     }
@@ -1900,4 +1949,73 @@ function local_wamakademi_before_standard_html_head() {
     );
 
     return $headhtml;
+}
+
+/**
+ * Özel raporlar sayfasına WAM raporlarını ekler.
+ */
+function local_wamakademi_before_footer(): string {
+    global $PAGE, $USER;
+
+    if (!isloggedin() || isguestuser()) {
+        return '';
+    }
+    if (!$PAGE->url->compare(new moodle_url('/reportbuilder/index.php'), URL_MATCH_BASE)) {
+        return '';
+    }
+
+    $courses = \local_wamakademi\access::instructor_report_courses((int)$USER->id);
+    if ($courses === []) {
+        return '';
+    }
+
+    $items = [];
+    foreach ($courses as $courseid => $fullname) {
+        $items[] = [
+            'course' => '',
+            'label' => $fullname,
+            'desc' => get_string('reportcoursepickdesc', 'local_wamakademi'),
+            'url' => (new moodle_url('/local/wamakademi/eval_report.php', [
+                'courseid' => $courseid,
+                'kind' => 'assign',
+            ]))->out(false),
+        ];
+    }
+
+    $html = '<section id="wam-builtin-reports" class="wam-builtin-reports" hidden>';
+    $html .= '<h3 class="wam-builtin-reports__title">' . get_string('reportcustomheading', 'local_wamakademi') . '</h3>';
+    $html .= '<ul class="wam-builtin-reports__list">';
+    foreach ($items as $item) {
+        $html .= '<li class="wam-builtin-reports__item">';
+        $html .= '<a href="' . s($item['url']) . '">';
+        if ($item['course'] !== '') {
+            $html .= '<span class="wam-builtin-reports__course">' . s($item['course']) . '</span>';
+        }
+        $html .= '<span class="wam-builtin-reports__label">' . s($item['label']) . '</span>';
+        $html .= '<span class="wam-builtin-reports__desc">' . s($item['desc']) . '</span>';
+        $html .= '</a></li>';
+    }
+    $html .= '</ul></section>';
+    $html .= '<script>
+    (function () {
+        var panel = document.getElementById("wam-builtin-reports");
+        var main = document.getElementById("region-main");
+        if (!panel || !main) {
+            return;
+        }
+        var report = main.querySelector(".reportbuilder-report");
+        if (report) {
+            report.parentNode.insertBefore(panel, report);
+        } else {
+            main.appendChild(panel);
+        }
+        panel.hidden = false;
+        if (report) {
+            report.querySelectorAll(".alert").forEach(function (alert) {
+                alert.hidden = true;
+            });
+        }
+    })();
+    </script>';
+    return $html;
 }

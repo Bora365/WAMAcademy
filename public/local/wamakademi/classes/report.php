@@ -280,6 +280,128 @@ class report {
     }
 
     /**
+     * Sınav satırları (kurs): öğrenci × sınav.
+     *
+     * @param int $courseid
+     * @param string $statusfilter missing|inprogress|submitted|graded
+     * @param string $usersearch
+     * @param int $useridfilter
+     * @return array{quizzes:array, rows:array}
+     */
+    public static function course_quiz_rows(
+        int $courseid,
+        string $statusfilter = '',
+        string $usersearch = '',
+        int $useridfilter = 0
+    ): array {
+        global $DB;
+
+        $quizzes = $DB->get_records('quiz', ['course' => $courseid], 'name ASC');
+        $students = self::enrolled_students($courseid);
+        $quizmeta = [];
+        $rows = [];
+        $usersearchnorm = self::normalize_search($usersearch);
+        $fmt = get_string('strftimedatetimeshort', 'langconfig');
+
+        foreach ($quizzes as $quiz) {
+            $cm = get_coursemodule_from_instance('quiz', $quiz->id, $courseid, false, IGNORE_MISSING);
+            if (!$cm) {
+                continue;
+            }
+            $quizmeta[] = ['id' => (int)$quiz->id, 'cmid' => (int)$cm->id, 'name' => format_string($quiz->name)];
+
+            $attemptsbyuser = [];
+            $attempts = $DB->get_records_select(
+                'quiz_attempts',
+                'quiz = ? AND preview = 0',
+                [(int)$quiz->id],
+                'attempt ASC'
+            );
+            foreach ($attempts as $att) {
+                $attemptsbyuser[(int)$att->userid][] = $att;
+            }
+            $gradebyuser = [];
+            foreach ($DB->get_records('quiz_grades', ['quiz' => (int)$quiz->id]) as $g) {
+                $gradebyuser[(int)$g->userid] = $g;
+            }
+            $closedate = (int)($quiz->timeclose ?? 0);
+
+            foreach ($students as $userid => $user) {
+                if ($useridfilter > 0 && (int)$userid !== $useridfilter) {
+                    continue;
+                }
+                $fullname = fullname($user);
+                $searchhay = self::normalize_search($fullname . ' ' . $user->email);
+                if ($usersearchnorm !== '' && strpos($searchhay, $usersearchnorm) === false) {
+                    continue;
+                }
+
+                $userattempts = $attemptsbyuser[(int)$userid] ?? [];
+                $last = $userattempts ? end($userattempts) : null;
+                $grade = $gradebyuser[(int)$userid] ?? null;
+                $hasgrade = $grade && $grade->grade !== null && (string)$grade->grade !== '';
+                $finishedtime = 0;
+                $bestgrade = null;
+                foreach ($userattempts as $att) {
+                    if ((string)$att->state === 'finished') {
+                        $finishedtime = max($finishedtime, (int)$att->timefinish);
+                        if ($att->sumgrades !== null && (float)$quiz->sumgrades > 0) {
+                            $g = (float)$att->sumgrades / (float)$quiz->sumgrades * (float)$quiz->grade;
+                            $bestgrade = $bestgrade === null ? $g : max($bestgrade, $g);
+                        }
+                    }
+                }
+                if (!$hasgrade && $bestgrade !== null) {
+                    $hasgrade = true;
+                    $grade = (object) ['grade' => $bestgrade];
+                }
+
+                if ($hasgrade) {
+                    $state = 'graded';
+                } else if ($finishedtime > 0) {
+                    $state = 'submitted';
+                } else if ($last) {
+                    $state = 'inprogress';
+                } else {
+                    $state = 'missing';
+                }
+                if ($statusfilter !== '' && $state !== $statusfilter) {
+                    continue;
+                }
+
+                $gradetext = '—';
+                if ($hasgrade) {
+                    $gradetext = format_float((float)$grade->grade, 2);
+                    if ((float)$quiz->grade > 0) {
+                        $gradetext .= ' / ' . format_float((float)$quiz->grade, 0);
+                    }
+                }
+
+                $rows[] = [
+                    'userid' => (int)$userid,
+                    'fullname' => $fullname,
+                    'email' => (string)$user->email,
+                    'quizid' => (int)$quiz->id,
+                    'quizname' => format_string($quiz->name),
+                    'state' => $state,
+                    'statelabel' => get_string('reportquiz' . $state, 'local_wamakademi'),
+                    'closedatefmt' => $closedate ? userdate($closedate, $fmt) : '—',
+                    'finishedatfmt' => $finishedtime ? userdate($finishedtime, $fmt) : '—',
+                    'attempts' => count($userattempts),
+                    'grade' => $gradetext,
+                ];
+            }
+        }
+
+        usort($rows, static function (array $a, array $b): int {
+            $c = strcasecmp($a['quizname'], $b['quizname']);
+            return $c !== 0 ? $c : strcasecmp($a['fullname'], $b['fullname']);
+        });
+
+        return ['quizzes' => $quizmeta, 'rows' => $rows];
+    }
+
+    /**
      * Kategori / yönetilebilir kurs özeti.
      *
      * @param int $userid

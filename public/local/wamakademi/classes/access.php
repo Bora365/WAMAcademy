@@ -215,6 +215,85 @@ class access {
     }
 
     /**
+     * Eğitmen olarak atandığı, raporlanabilir eğitimler.
+     *
+     * @param int $userid
+     * @return array<int, string>
+     */
+    public static function instructor_report_courses(int $userid): array {
+        global $DB;
+
+        if ($userid <= 0) {
+            return [];
+        }
+
+        $courses = $DB->get_records_sql(
+            "SELECT DISTINCT c.id, c.fullname
+               FROM {role_assignments} ra
+               JOIN {context} ctx ON ctx.id = ra.contextid AND ctx.contextlevel = :level
+               JOIN {role} r ON r.id = ra.roleid
+               JOIN {course} c ON c.id = ctx.instanceid
+              WHERE ra.userid = :userid
+                AND c.id <> :siteid
+                AND r.archetype IN ('editingteacher', 'teacher', 'manager')
+           ORDER BY c.fullname",
+            [
+                'level' => CONTEXT_COURSE,
+                'userid' => $userid,
+                'siteid' => SITEID,
+            ]
+        );
+
+        $options = [];
+        foreach ($courses as $course) {
+            $cid = (int)$course->id;
+            if (self::can_view_reports($userid, $cid)) {
+                $options[$cid] = format_string($course->fullname);
+            }
+        }
+
+        $categories = $DB->get_records_sql(
+            "SELECT DISTINCT cc.id, cc.path
+               FROM {role_assignments} ra
+               JOIN {context} ctx ON ctx.id = ra.contextid AND ctx.contextlevel = :catlevel
+               JOIN {role} r ON r.id = ra.roleid
+               JOIN {course_categories} cc ON cc.id = ctx.instanceid
+              WHERE ra.userid = :userid
+                AND r.shortname = :shortname",
+            [
+                'catlevel' => CONTEXT_COURSECAT,
+                'userid' => $userid,
+                'shortname' => roles::ACADEMY_SHORTNAME,
+            ]
+        );
+        foreach ($categories as $category) {
+            $like = $DB->sql_like('cc.path', ':path', false);
+            $catcourses = $DB->get_records_sql(
+                "SELECT c.id, c.fullname
+                   FROM {course} c
+                   JOIN {course_categories} cc ON cc.id = c.category
+                  WHERE c.id <> :siteid
+                    AND (cc.id = :catid OR {$like})
+               ORDER BY c.fullname ASC",
+                [
+                    'siteid' => SITEID,
+                    'catid' => (int)$category->id,
+                    'path' => (string)$category->path . '/%',
+                ]
+            );
+            foreach ($catcourses as $course) {
+                $cid = (int)$course->id;
+                if (self::can_view_reports($userid, $cid)) {
+                    $options[$cid] = format_string($course->fullname);
+                }
+            }
+        }
+
+        asort($options, SORT_NATURAL | SORT_FLAG_CASE);
+        return $options;
+    }
+
+    /**
      * Kullanıcı bu kategoride yeni kurs oluşturabilir mi?
      *
      * @param int $userid

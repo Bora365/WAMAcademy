@@ -1,0 +1,140 @@
+{{!
+    @template local_wamakademi/definitions
+
+    Admin definition tables. Department records are Moodle course categories.
+}}
+<div class="wam-def">
+    <header class="wam-report__header">
+        <div class="wam-report__heading">
+            {{#department}}
+                <p class="wam-report__eyebrow"><a href="{{indexurl}}">{{#str}} definitionsback, local_wamakademi {{/str}}</a></p>
+                <h1 class="wam-report__title">{{#str}} department, local_wamakademi {{/str}}</h1>
+                <p class="wam-report__lead">{{#str}} definitionsdepartmentlead, local_wamakademi {{/str}}</p>
+            {{/department}}
+            {{#index}}
+                <p class="wam-report__eyebrow">{{#str}} pluginname, local_wamakademi {{/str}}</p>
+                <h1 class="wam-report__title">{{title}}</h1>
+                <p class="wam-report__lead">{{#str}} definitionslead, local_wamakademi {{/str}}</p>
+            {{/index}}
+        </div>
+    </header>
+
+    {{#error}}
+        <p class="wam-def__alert" role="alert">{{error}}</p>
+    {{/error}}
+    {{#success}}
+        <p class="wam-def__alert wam-def__alert--ok" role="status">{{success}}</p>
+    {{/success}}
+
+    {{#index}}
+        <ul class="wam-def__cards">
+            {{#tables}}
+                <li>
+                    <a class="wam-def__card" href="{{url}}">
+                        <span class="wam-def__kicker">{{#str}} definitionscardkicker, local_wamakademi {{/str}}</span>
+                        <span class="wam-def__card-title">{{title}}</span>
+                        <span class="wam-def__card-desc">{{description}}</span>
+                        <span class="wam-def__card-meta">{{countlabel}}</span>
+                    </a>
+                </li>
+            {{/tables}}
+        </ul>
+    {{/index}}
+
+    {{#department}}
+        <form class="wam-def__form" method="post" action="{{actionurl}}">
+            <h2>{{form.heading}}</h2>
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="{{form.action}}">
+            {{#form.editing}}
+                <input type="hidden" name="id" value="{{form.id}}">
+            {{/form.editing}}
+            <label>
+                <span>{{#str}} definitionsname, local_wamakademi {{/str}}</span>
+                <input type="text" name="name" value="{{form.name}}" maxlength="255" required>
+            </label>
+            <label>
+                <span>{{#str}} definitionscode, local_wamakademi {{/str}}</span>
+                <input type="text" name="code" value="{{form.idnumber}}" maxlength="100" autocomplete="off">
+                <small>{{#str}} definitionscodehint, local_wamakademi {{/str}}</small>
+            </label>
+            <div class="wam-def__form-actions">
+                <button type="submit" class="btn btn-primary">{{#str}} definitionssave, local_wamakademi {{/str}}</button>
+                {{#form.editing}}
+                    <a class="btn btn-outline-secondary" href="{{cancelurl}}">{{#str}} definitionscancel, local_wamakademi {{/str}}</a>
+                {{/form.editing}}
+            </div>
+        </form>
+
+        {{#hasrows}}
+            <div class="wam-report__table-wrap">
+                <table class="wam-report__table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}} definitionsname, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} definitionscode, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} definitionscourses, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} definitionsactions, local_wamakademi {{/str}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#rows}}
+                            <tr{{#iscurrent}} class="is-current"{{/iscurrent}}>
+                                <td><strong>{{name}}</strong></td>
+                                <td><code>{{idnumber}}</code></td>
+                                <td>{{courses}}</td>
+                                <td>
+                                    <div class="wam-def__actions">
+                                        {{#canmoveup}}
+                                            <form method="post" action="{{actionurl}}">
+                                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                                <input type="hidden" name="action" value="move">
+                                                <input type="hidden" name="id" value="{{id}}">
+                                                <input type="hidden" name="dir" value="up">
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm">{{#str}} definitionsmoveup, local_wamakademi {{/str}}</button>
+                                            </form>
+                                        {{/canmoveup}}
+                                        {{#canmovedown}}
+                                            <form method="post" action="{{actionurl}}">
+                                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                                <input type="hidden" name="action" value="move">
+                                                <input type="hidden" name="id" value="{{id}}">
+                                                <input type="hidden" name="dir" value="down">
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm">{{#str}} definitionsmovedown, local_wamakademi {{/str}}</button>
+                                            </form>
+                                        {{/canmovedown}}
+                                        <a class="btn btn-outline-secondary btn-sm" href="{{editurl}}">{{#str}} definitionseditaction, local_wamakademi {{/str}}</a>
+                                        {{#candelete}}
+                                            <form method="post" action="{{actionurl}}" data-wam-confirm="{{deleteconfirm}}">
+                                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="id" value="{{id}}">
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm">{{#str}} definitionsdelete, local_wamakademi {{/str}}</button>
+                                            </form>
+                                        {{/candelete}}
+                                        {{^candelete}}
+                                            <span class="wam-def__locked" title="{{deletereason}}">{{#str}} definitionsdelete, local_wamakademi {{/str}}</span>
+                                        {{/candelete}}
+                                    </div>
+                                </td>
+                            </tr>
+                        {{/rows}}
+                    </tbody>
+                </table>
+            </div>
+        {{/hasrows}}
+        {{^hasrows}}
+            <p class="wam-report__empty">{{#str}} definitionsempty, local_wamakademi {{/str}}</p>
+        {{/hasrows}}
+        <script>
+            document.querySelectorAll('[data-wam-confirm]').forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    var message = form.getAttribute('data-wam-confirm') || '';
+                    if (message && !window.confirm(message)) {
+                        event.preventDefault();
+                    }
+                });
+            });
+        </script>
+    {{/department}}
+</div>

@@ -55,9 +55,8 @@ function local_wamakademi_mycourses_initials(string $name): string {
     return $first . $last;
 }
 
-$courses = enrol_get_users_courses(
-    $USER->id,
-    true,
+$courses = local_wamakademi_courses_for_listing(
+    (int)$USER->id,
     'id,fullname,shortname,category,visible'
 );
 

@@ -1,6 +1,28 @@
 /* WAM Akademi — login page only (body#page-login-index). */
 
 /* Yerel hesap kısayolları (yalnızca localhost’ta yüklenir). */
+body#page-login-index .wam-ms-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 0 12px;
+    border: 1px solid #2563EB;
+    border-radius: 8px;
+    background: #2563EB;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+body#page-login-index .wam-ms-login:hover,
+body#page-login-index .wam-ms-login:focus-visible {
+    background: #1D4ED8;
+    color: #fff;
+}
+
 body#page-login-index .wam-dev-login {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

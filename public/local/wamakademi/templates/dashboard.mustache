@@ -81,6 +81,18 @@
                                 </a>
                                 <div class="wam-course-info">
                                     <span class="wam-course-category">{{category}}</span>
+                                    <p class="wam-course-meta">
+                                        <span>{{videolabel}}</span>
+                                        {{#hasduration}}
+                                            <span>{{minuteslabel}}</span>
+                                        {{/hasduration}}
+                                        {{#hasassigns}}
+                                            <span>{{assignlabel}}</span>
+                                        {{/hasassigns}}
+                                        {{#hasquizzes}}
+                                            <span>{{quizlabel}}</span>
+                                        {{/hasquizzes}}
+                                    </p>
                                     <h3>
                                         <a href="{{courseurl}}" class="wam-course-title-link">{{fullname}}</a>
                                     </h3>

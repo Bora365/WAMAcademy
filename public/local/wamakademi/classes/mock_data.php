@@ -83,10 +83,13 @@ final class mock_data {
         ], $messages);
 
         $assign = self::ensure_assign_due($excel, $messages);
+        $assigns = self::course_assigns($excel);
         $quiz = self::find_demo_quiz($excel);
 
         self::seed_progress($excel, $word, $exceladv, $wordvideos, $advvideos, $students, $messages);
-        self::seed_assign_states($excel, $assign, $students, $staff, $messages);
+        foreach ($assigns as $one) {
+            self::seed_assign_states($excel, $one, $students, $staff, $messages);
+        }
         self::seed_quiz_attempts($excel, $quiz, $students, $staff, $messages);
 
         $messages[] = 'Mock veri kurulumu tamam.';
@@ -424,6 +427,27 @@ final class mock_data {
     }
 
     /**
+     * @return list<array{id:int,cmid:int}>
+     */
+    private static function course_assigns(\stdClass $excel): array {
+        global $DB;
+
+        $rows = $DB->get_records_sql(
+            "SELECT cm.id AS cmid, cm.instance
+               FROM {course_modules} cm
+               JOIN {modules} m ON m.id = cm.module
+              WHERE cm.course = ? AND m.name = 'assign' AND cm.deletioninprogress = 0
+           ORDER BY cm.id ASC",
+            [$excel->id]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = ['id' => (int)$row->instance, 'cmid' => (int)$row->cmid];
+        }
+        return $out;
+    }
+
+    /**
      * @return array{id:int,cmid:int}
      */
     private static function find_demo_quiz(\stdClass $excel): array {
@@ -575,6 +599,10 @@ final class mock_data {
         $assignid = $assign['id'];
         $cmid = $assign['cmid'];
         $duedate = (int)$DB->get_field('assign', 'duedate', ['id' => $assignid]);
+        if ($duedate <= 0) {
+            $duedate = time() - (DAYSECS * 3);
+            $DB->set_field('assign', 'duedate', $duedate, ['id' => $assignid]);
+        }
 
         // Temizle: bu kullanıcıların önceki mock teslimleri.
         $userids = array_map(static fn($u) => (int)$u->id, array_merge($students, $staff));
@@ -589,14 +617,25 @@ final class mock_data {
         self::insert_submission($assignid, (int)$students['demo_ogrenci3']->id, 'submitted', $duedate - HOURSECS);
         // mock_ayse: geç teslim, not yok
         self::insert_submission($assignid, (int)$staff['mock_ayse']->id, 'submitted', $duedate + DAYSECS);
+        // mock_can: zamanında teslim, not yok (puan bekliyor)
+        self::insert_submission($assignid, (int)$staff['mock_can']->id, 'submitted', $duedate - HOURSECS * 2);
         // mock_kerem: not 0
         self::insert_submission($assignid, (int)$staff['mock_kerem']->id, 'submitted', $duedate - DAYSECS);
         self::grade_assign($assignid, $cmid, (int)$staff['mock_kerem']->id, 0.0);
-        // mock_selin: not 90
+        // mock_ege: not 30 (0–40)
+        self::insert_submission($assignid, (int)$staff['mock_ege']->id, 'submitted', $duedate - DAYSECS);
+        self::grade_assign($assignid, $cmid, (int)$staff['mock_ege']->id, 30.0);
+        // mock_deniz: not 52 (40–60)
+        self::insert_submission($assignid, (int)$staff['mock_deniz']->id, 'submitted', $duedate - DAYSECS);
+        self::grade_assign($assignid, $cmid, (int)$staff['mock_deniz']->id, 52.0);
+        // mock_merve: not 72 (60–80)
+        self::insert_submission($assignid, (int)$staff['mock_merve']->id, 'submitted', $duedate - DAYSECS);
+        self::grade_assign($assignid, $cmid, (int)$staff['mock_merve']->id, 72.0);
+        // mock_selin: not 90 (80–100)
         self::insert_submission($assignid, (int)$staff['mock_selin']->id, 'submitted', $duedate - DAYSECS * 2);
         self::grade_assign($assignid, $cmid, (int)$staff['mock_selin']->id, 90.0);
 
-        $messages[] = 'Ödev durumları: yok / taslak / bekleyen / geç / 0 / 90.';
+        $messages[] = 'Ödev cmid=' . $cmid . ': yok / taslak / bekleyen / geç / 0 / 30 / 52 / 72 / 90.';
     }
 
     private static function clear_assign_user(int $assignid, int $cmid, int $userid): void {
@@ -732,6 +771,17 @@ final class mock_data {
             // mock_selin: 100
             ['user' => $staff['mock_selin'], 'finished' => true,
                 'fractions' => [1, 1, 1, 1, 1, 1, 1, 1, 1], 'grade' => 100.0],
+            // mock_ege: ~33 (0–40) — 3/9
+            ['user' => $staff['mock_ege'], 'finished' => true,
+                'fractions' => [1, 0, 0, 1, 0, 0, 1, 0, 0], 'grade' => 33.33],
+            // mock_deniz: ~55 (40–60) — 5/9
+            ['user' => $staff['mock_deniz'], 'finished' => true,
+                'fractions' => [1, 1, 0, 1, 1, 0, 1, 0, 0], 'grade' => 55.56],
+            // mock_merve: ~78 (60–80) — 7/9
+            ['user' => $staff['mock_merve'], 'finished' => true,
+                'fractions' => [1, 1, 1, 1, 1, 0, 1, 1, 0], 'grade' => 77.78],
+            // mock_can: bitmemiş (dağılıma girmez)
+            ['user' => $staff['mock_can'], 'finished' => false, 'fractions' => null, 'grade' => null],
         ];
 
         foreach ($specs as $spec) {
@@ -743,7 +793,7 @@ final class mock_data {
                 $spec['grade']
             );
         }
-        $messages[] = 'Sınav denemeleri: bitmemiş, 0, ~44, 60, ~89, 100.';
+        $messages[] = 'Sınav denemeleri: bitmemiş×2, 0, ~33, ~44, ~56, 60, ~78, ~89, 100.';
     }
 
     /**

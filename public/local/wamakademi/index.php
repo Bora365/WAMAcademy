@@ -13,9 +13,8 @@ $PAGE->set_heading('');
 /*
  * Giriş yapan kullanıcının kayıtlı olduğu kursları getir.
  */
-$usercourses = enrol_get_users_courses(
-    $USER->id,
-    true,
+$usercourses = local_wamakademi_courses_for_listing(
+    (int)$USER->id,
     'id,fullname,shortname,category,visible,startdate,enddate'
 );
 
@@ -89,6 +88,8 @@ foreach ($usercourses as $course) {
         $actionlabel = 'Tamamlandı';
     }
 
+    $facts = \local_wamakademi\course_videos::card_facts($course, (int)$USER->id);
+
     $courses[] = [
         'id' => $course->id,
         'fullname' => format_string($course->fullname),
@@ -107,6 +108,13 @@ foreach ($usercourses as $course) {
         'hasactionlink' => !($iscompleted && !$nav['canmanage']),
         'continuecmid' => $nav['continuecmid'],
         'continuecurrenttime' => $continue['currenttime'],
+        'videolabel' => get_string('cardmetavideos', 'local_wamakademi', $facts['videocount']),
+        'hasduration' => $facts['hasduration'],
+        'minuteslabel' => get_string('cardmetaminutes', 'local_wamakademi', $facts['minutes']),
+        'hasassigns' => $facts['assigncount'] > 0,
+        'assignlabel' => get_string('cardmetaassigns', 'local_wamakademi', $facts['assigncount']),
+        'hasquizzes' => $facts['quizcount'] > 0,
+        'quizlabel' => get_string('cardmetaquizzes', 'local_wamakademi', $facts['quizcount']),
     ];
 }
 

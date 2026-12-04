@@ -27,10 +27,10 @@ if (!\local_wamakademi\access::can_view_reports((int)$USER->id, (int)$course->id
     );
 }
 
-if (!in_array($tab, ['participants', 'assignments'], true)) {
+if (!in_array($tab, ['participants', 'assignments', 'quizzes'], true)) {
     $tab = 'participants';
 }
-if (!in_array($statusfilter, ['', 'assigned', 'active', 'completed', 'missing', 'draft', 'submitted', 'late', 'graded'], true)) {
+if (!in_array($statusfilter, ['', 'assigned', 'active', 'completed', 'missing', 'draft', 'submitted', 'late', 'graded', 'inprogress'], true)) {
     $statusfilter = '';
 }
 
@@ -62,7 +62,14 @@ if ($usersearch !== '') {
     $baseparams['q'] = $usersearch;
 }
 
-if ($tab === 'assignments') {
+if ($tab === 'quizzes') {
+    $data = \local_wamakademi\report::course_quiz_rows(
+        (int)$course->id,
+        $statusfilter,
+        $usersearch,
+        $useridfilter
+    );
+} else if ($tab === 'assignments') {
     $data = \local_wamakademi\report::course_assignment_rows(
         (int)$course->id,
         $statusfilter,
@@ -85,7 +92,15 @@ if ($download) {
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-    if ($tab === 'assignments') {
+    if ($tab === 'quizzes') {
+        fputcsv($out, ['userid', 'fullname', 'email', 'quiz', 'state', 'close', 'finished', 'attempts', 'grade']);
+        foreach ($data['rows'] as $row) {
+            fputcsv($out, [
+                $row['userid'], $row['fullname'], $row['email'], $row['quizname'], $row['statelabel'],
+                $row['closedatefmt'], $row['finishedatfmt'], $row['attempts'], $row['grade'],
+            ]);
+        }
+    } else if ($tab === 'assignments') {
         fputcsv($out, [
             'userid', 'fullname', 'email', 'assignment', 'state', 'due', 'submitted', 'grade', 'late',
         ]);
@@ -151,7 +166,15 @@ $exporturl = new moodle_url('/local/wamakademi/report_course.php', array_merge($
 ]));
 
 $statusoptions = [];
-if ($tab === 'assignments') {
+if ($tab === 'quizzes') {
+    foreach (['missing', 'inprogress', 'submitted', 'graded'] as $st) {
+        $statusoptions[] = [
+            'value' => $st,
+            'label' => get_string('reportquiz' . $st, 'local_wamakademi'),
+            'selected' => $statusfilter === $st,
+        ];
+    }
+} else if ($tab === 'assignments') {
     foreach (['missing', 'draft', 'submitted', 'late', 'graded'] as $st) {
         $statusoptions[] = [
             'value' => $st,
@@ -178,6 +201,7 @@ $statuscolors = [
     'submitted' => '#2563eb',
     'late' => '#c2410c',
     'graded' => '#15803d',
+    'inprogress' => '#2563eb',
 ];
 
 $chartdata = null;
@@ -239,19 +263,22 @@ if ($tab === 'participants' && !empty($data['rows'])) {
             ],
         ],
     ];
-} else if ($tab === 'assignments' && !empty($data['rows'])) {
+} else if (in_array($tab, ['assignments', 'quizzes'], true) && !empty($data['rows'])) {
+    $isquiztab = $tab === 'quizzes';
+    $statekeys = $isquiztab ? ['missing', 'inprogress', 'submitted', 'graded'] : ['missing', 'draft', 'submitted', 'late', 'graded'];
+    $statestr = $isquiztab ? 'reportquiz' : 'reportassign';
     $statecounts = [];
     foreach ($data['rows'] as $row) {
         $st = (string)($row['state'] ?? 'missing');
         $statecounts[$st] = ($statecounts[$st] ?? 0) + 1;
     }
     $pie = [];
-    foreach (['missing', 'draft', 'submitted', 'late', 'graded'] as $st) {
+    foreach ($statekeys as $st) {
         if (empty($statecounts[$st])) {
             continue;
         }
         $pie[] = [
-            'label' => get_string('reportassign' . $st, 'local_wamakademi'),
+            'label' => get_string($statestr . $st, 'local_wamakademi'),
             'value' => (int)$statecounts[$st],
             'color' => $statuscolors[$st],
         ];
@@ -274,7 +301,7 @@ if ($tab === 'participants' && !empty($data['rows'])) {
         $list[] = [
             'name' => $row['fullname'],
             'progress' => null,
-            'detail' => trim(($row['assignmentname'] ?? '') . ' · ' . ($row['statelabel'] ?? '')),
+            'detail' => trim(($row[$isquiztab ? 'quizname' : 'assignmentname'] ?? '') . ' · ' . ($row['statelabel'] ?? '')),
             'status' => (string)($row['statelabel'] ?? ''),
             'color' => $statuscolors[$st] ?? '#94a3b8',
         ];
@@ -282,7 +309,7 @@ if ($tab === 'participants' && !empty($data['rows'])) {
     $chartdata = [
         'pie' => $pie,
         'list' => $list,
-        'listtitle' => get_string('reportchartassignlist', 'local_wamakademi'),
+        'listtitle' => get_string($isquiztab ? 'reportchartquizlist' : 'reportchartassignlist', 'local_wamakademi'),
         'combo' => [
             'categories' => $categories,
             'barA' => $barA,
@@ -310,6 +337,7 @@ $templatecontext = [
     'hasoverview' => \local_wamakademi\access::can_view_overview((int)$USER->id),
     'evalreporturl' => (new moodle_url('/local/wamakademi/eval_report.php', [
         'courseid' => $course->id,
+        'kind' => 'assign',
     ]))->out(false),
     'hasevalreports' => true,
     'filteraction' => $filterurl->out(false),
@@ -317,6 +345,11 @@ $templatecontext = [
     'tab' => $tab,
     'isparticipants' => $tab === 'participants',
     'isassignments' => $tab === 'assignments',
+    'isquizzes' => $tab === 'quizzes',
+    'quizzesurl' => (new moodle_url('/local/wamakademi/report_course.php', [
+        'courseid' => $course->id,
+        'tab' => 'quizzes',
+    ]))->out(false),
     'participantsurl' => (new moodle_url('/local/wamakademi/report_course.php', [
         'courseid' => $course->id,
         'tab' => 'participants',

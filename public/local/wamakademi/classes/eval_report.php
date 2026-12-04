@@ -27,10 +27,27 @@ final class eval_report {
     /**
      * Kurstaki demo sınav / ödev etkinlikleri.
      *
+     * @param string|null $type assign, quiz veya tüm demo etkinlikler için null
      * @return list<array{type:string,cmid:int,instanceid:int,name:string,idnumber:string}>
      */
-    public static function list_activities(\stdClass $course): array {
+    public static function list_activities(\stdClass $course, ?string $type = null): array {
         global $DB;
+
+        if ($type === 'assign' || $type === 'quiz') {
+            $rows = $DB->get_records_sql(
+                "SELECT cm.id AS cmid, cm.instance, cm.idnumber, m.name AS modname, COALESCE(q.name, a.name) AS activityname
+                   FROM {course_modules} cm
+                   JOIN {modules} m ON m.id = cm.module
+              LEFT JOIN {quiz} q ON m.name = 'quiz' AND q.id = cm.instance
+              LEFT JOIN {assign} a ON m.name = 'assign' AND a.id = cm.instance
+                  WHERE cm.course = ?
+                    AND m.name = ?
+                    AND cm.deletioninprogress = 0
+               ORDER BY activityname ASC",
+                [$course->id, $type]
+            );
+            return self::activity_rows($rows);
+        }
 
         $rows = $DB->get_records_sql(
             "SELECT cm.id AS cmid, cm.instance, cm.idnumber, m.name AS modname, COALESCE(q.name, a.name) AS activityname
@@ -56,6 +73,14 @@ final class eval_report {
             ]
         );
 
+        return self::activity_rows($rows);
+    }
+
+    /**
+     * @param array $rows
+     * @return list<array{type:string,cmid:int,instanceid:int,name:string,idnumber:string}>
+     */
+    private static function activity_rows(array $rows): array {
         $out = [];
         foreach ($rows as $row) {
             $out[] = [

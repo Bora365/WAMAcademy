@@ -529,7 +529,18 @@
         buildGearMenu(cfg, gearMenu);
 
         if (userNav) {
-            userNav.insertBefore(gearWrap, userNav.firstChild);
+            // Arama solda kalsın; çark bildirim/mesaj ikonlarının yanında dursun.
+            // firstChild'a koymak başlıklarla (Değerlendirme vb.) çakışmaya yol açıyordu.
+            var searchForm = userNav.querySelector('.wam-nav-search');
+            if (searchForm) {
+                if (searchForm.nextSibling) {
+                    userNav.insertBefore(gearWrap, searchForm.nextSibling);
+                } else {
+                    userNav.appendChild(gearWrap);
+                }
+            } else {
+                userNav.insertBefore(gearWrap, userNav.firstChild);
+            }
         } else {
             nav.appendChild(gearWrap);
         }
@@ -793,9 +804,33 @@
                     }
                 }
             }
-            // Ölçümü geniş (non-compact) halde al; sığmazsa compact uygula.
-            var overflow = row.scrollWidth - row.clientWidth > 2;
-            document.body.classList.toggle('wam-nav-compact', overflow);
+            document.body.classList.remove('wam-nav-fold-search', 'wam-nav-fold-primary');
+            // Ölçümü geniş halde al. Adminde arama ve Kontrol paneli WAM linklerini
+            // taşırmasın: önce onlar kapanır, Eğitimler / Eğitimlerim üstte kalır.
+            function navOverflows() {
+                if (row.scrollWidth - row.clientWidth > 2) {
+                    return true;
+                }
+                var topNav = row.querySelector('.wam-top-nav');
+                var userNavEl = row.querySelector('#usernavigation');
+                if (
+                    !topNav ||
+                    !userNavEl ||
+                    topNav.offsetParent === null ||
+                    userNavEl.offsetParent === null ||
+                    window.getComputedStyle(topNav).display === 'none'
+                ) {
+                    return false;
+                }
+                return topNav.getBoundingClientRect().right > userNavEl.getBoundingClientRect().left - 8;
+            }
+            if (navOverflows()) {
+                document.body.classList.add('wam-nav-fold-search');
+            }
+            if (navOverflows()) {
+                document.body.classList.add('wam-nav-fold-primary');
+            }
+            document.body.classList.toggle('wam-nav-compact', navOverflows());
             syncCourseEditSwitch();
         }
         function scheduleNavCompact() {

@@ -97,15 +97,31 @@
         Takvim
     </a>
 
-    <a href="{{config.wwwroot}}/local/wamakademi/assignments.php"
-       class="wam-nav-assignments">
-        Ödevler
-    </a>
-
-    <a href="{{config.wwwroot}}/local/wamakademi/quizzes.php"
-       class="wam-nav-quizzes">
-        Sınavlar
-    </a>
+    <div class="wam-nav-assess dropdown">
+        <button type="button"
+                class="wam-nav-assess__btn dropdown-toggle"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+                aria-haspopup="true"
+                id="wam-nav-assess-toggle">
+            Değerlendirme
+        </button>
+        <ul class="dropdown-menu wam-nav-assess__menu"
+            aria-labelledby="wam-nav-assess-toggle">
+            <li>
+                <a class="dropdown-item wam-nav-assignments"
+                   href="{{config.wwwroot}}/local/wamakademi/assignments.php">
+                    Ödevler
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item wam-nav-quizzes"
+                   href="{{config.wwwroot}}/local/wamakademi/quizzes.php">
+                    Sınavlar
+                </a>
+            </li>
+        </ul>
+    </div>
 
 </div>
 

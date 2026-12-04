@@ -362,5 +362,23 @@ if ($oldversion < 2026082606) {
         upgrade_plugin_savepoint(true, 2026082613, 'local', 'wamakademi');
     }
 
+    if ($oldversion < 2026082625) {
+        // Eğitmen mevcut hesabı öğrenci olarak kaydedebilir. Eğitmen atayamaz.
+        \local_wamakademi\roles::sync();
+        upgrade_plugin_savepoint(true, 2026082625, 'local', 'wamakademi');
+    }
+
+    if ($oldversion < 2026082626) {
+        // Eğitim kategorileri departman olarak kullanılır.
+        \local_wamakademi\departments::ensure();
+        upgrade_plugin_savepoint(true, 2026082626, 'local', 'wamakademi');
+    }
+
+    if ($oldversion < 2026082627) {
+        // Departman listesi admin tanım tablosuna bırakılır; adlar bir daha ezilmez.
+        \local_wamakademi\departments::ensure();
+        upgrade_plugin_savepoint(true, 2026082627, 'local', 'wamakademi');
+    }
+
     return true;
 }

@@ -87,9 +87,9 @@
 
 .wam-assess__stat {
     padding: var(--wam-assess-space-4);
-    border: 1px solid var(--wam-assess-border);
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 12px;
-    background: #fff;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
     box-shadow: 0 1px 2px rgba(15, 39, 71, 0.04);
 }
 
@@ -147,9 +147,9 @@
 }
 
 .wam-assess__table-wrap {
-    border: 1px solid var(--wam-assess-border);
+    border: 1px solid var(--wam-card-wash-border, #bfdbfe);
     border-radius: 12px;
-    background: #fff;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
     overflow: hidden;
 }
 
@@ -250,9 +250,9 @@
     padding: 2.5rem 1rem;
     text-align: center;
     color: var(--wam-assess-muted);
-    border: 1px dashed var(--wam-assess-border);
+    border: 1px dashed var(--wam-card-wash-border, #bfdbfe);
     border-radius: 12px;
-    background: #fff;
+    background: var(--wam-card-wash, linear-gradient(180deg, #eff6ff 0%, #fff 55%));
 }
 
 @media (max-width: 767.98px) {

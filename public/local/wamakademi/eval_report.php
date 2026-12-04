@@ -9,8 +9,13 @@ require_login();
 
 $courseid = required_param('courseid', PARAM_INT);
 $cmid = optional_param('cmid', 0, PARAM_INT);
+$kind = optional_param('kind', 'assign', PARAM_ALPHA);
 $view = optional_param('view', 'table', PARAM_ALPHA);
 $report = optional_param('report', '', PARAM_ALPHANUMEXT);
+
+if (!in_array($kind, ['assign', 'quiz'], true)) {
+    $kind = 'assign';
+}
 
 $course = get_course($courseid);
 $context = context_course::instance($course->id);
@@ -29,22 +34,35 @@ if (!in_array($view, ['table', 'chart'], true)) {
     $view = 'table';
 }
 
-$activities = \local_wamakademi\eval_report::list_activities($course);
+$activities = \local_wamakademi\eval_report::list_activities($course, $kind);
 $selected = null;
+$preferidnumber = $kind === 'quiz'
+    ? \local_wamakademi\demo_env::QUIZ_IDNUMBER
+    : \local_wamakademi\demo_env::ASSIGN_IDNUMBER;
 foreach ($activities as $act) {
-    if ($cmid > 0 && (int)$act['cmid'] === $cmid) {
+    if ($cmid > 0 && (int)$act['cmid'] === $cmid && $act['type'] === $kind) {
         $selected = $act;
         break;
     }
 }
-if (!$selected && count($activities) === 1) {
+if ($selected === null) {
+    foreach ($activities as $act) {
+        if ($act['type'] === $kind && ($act['idnumber'] ?? '') === $preferidnumber) {
+            $selected = $act;
+            $cmid = (int)$act['cmid'];
+            break;
+        }
+    }
+}
+if ($selected === null && !empty($activities)) {
     $selected = $activities[0];
     $cmid = (int)$selected['cmid'];
 }
 
 $PAGE->set_url(new moodle_url('/local/wamakademi/eval_report.php', [
     'courseid' => $course->id,
-    'cmid' => $cmid ?: null,
+    'kind' => $kind,
+    'cmid' => $selected ? $cmid : null,
     'view' => $view,
     'report' => $report !== '' ? $report : null,
 ]));
@@ -67,6 +85,7 @@ foreach ($activities as $act) {
         'selected' => $selected && (int)$act['cmid'] === (int)$selected['cmid'],
         'url' => (new moodle_url('/local/wamakademi/eval_report.php', [
             'courseid' => $course->id,
+            'kind' => $kind,
             'cmid' => $act['cmid'],
             'view' => $view,
         ]))->out(false),
@@ -114,6 +133,7 @@ if ($selected) {
             'active' => $rep['key'] === $report,
             'url' => (new moodle_url('/local/wamakademi/eval_report.php', [
                 'courseid' => $course->id,
+                'kind' => $kind,
                 'cmid' => $selected['cmid'],
                 'view' => $view,
                 'report' => $rep['key'],
@@ -140,9 +160,20 @@ foreach ($reports as $rep) {
 $templatecontext = [
     'coursename' => format_string($course->fullname),
     'courseurl' => (new moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
-    'backurl' => (new moodle_url('/local/wamakademi/report_course.php', [
+    'backurl' => (new moodle_url('/reportbuilder/index.php'))->out(false),
+    'isassign' => $kind === 'assign',
+    'isquiz' => $kind === 'quiz',
+    'assignurl' => (new moodle_url('/local/wamakademi/eval_report.php', [
         'courseid' => $course->id,
+        'kind' => 'assign',
     ]))->out(false),
+    'quizurl' => (new moodle_url('/local/wamakademi/eval_report.php', [
+        'courseid' => $course->id,
+        'kind' => 'quiz',
+    ]))->out(false),
+    'emptylabel' => $kind === 'quiz'
+        ? get_string('evalreportnoquiz', 'local_wamakademi')
+        : get_string('evalreportnoassign', 'local_wamakademi'),
     'courseid' => (int)$course->id,
     'hasactivities' => !empty($activityoptions),
     'activities' => $activityoptions,
@@ -152,12 +183,14 @@ $templatecontext = [
     'viewchart' => $view === 'chart',
     'tableurl' => $selected ? (new moodle_url('/local/wamakademi/eval_report.php', [
         'courseid' => $course->id,
+        'kind' => $kind,
         'cmid' => $selected['cmid'],
         'view' => 'table',
         'report' => $report !== '' ? $report : null,
     ]))->out(false) : '',
     'charturl' => $selected ? (new moodle_url('/local/wamakademi/eval_report.php', [
         'courseid' => $course->id,
+        'kind' => $kind,
         'cmid' => $selected['cmid'],
         'view' => 'chart',
         'report' => $report !== '' ? $report : null,

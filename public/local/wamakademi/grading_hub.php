@@ -179,6 +179,7 @@ if (\local_wamakademi\access::can_view_reports((int)$USER->id, (int)$course->id)
         'desc' => get_string('gradinghubevaldesc', 'local_wamakademi'),
         'url' => (new moodle_url('/local/wamakademi/eval_report.php', [
             'courseid' => $course->id,
+            'kind' => $modname,
             'cmid' => $cm->id,
         ]))->out(false),
         'primary' => false,

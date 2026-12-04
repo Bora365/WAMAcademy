@@ -236,8 +236,24 @@
         host.appendChild(bar);
     }
 
+    function clarifyBulkAction() {
+        var label = document.querySelector('label[for="formactionid"]');
+        if (label && str.participantswithselected) {
+            label.textContent = str.participantswithselected;
+        }
+        var select = document.getElementById('formactionid');
+        if (!select || !str.participantschooseaction) {
+            return;
+        }
+        var empty = select.querySelector('option[value=""]');
+        if (empty) {
+            empty.textContent = str.participantschooseaction;
+        }
+    }
+
     function enhanceParticipants() {
         enhanceEnrolButtons();
+        clarifyBulkAction();
 
         var filterSet = document.querySelector('.filter-group[id^="core-filter"]');
         var filterForm = filterSet && filterSet.closest('form');
@@ -681,12 +697,295 @@
         return root;
     }
 
+    /* ---------- Eğitim ayarları: native select → Eğitim biçimi choicedropdown ---------- */
+
+    function selectedOptionLabel(select) {
+        var opt = select.options[select.selectedIndex];
+        return opt ? (opt.textContent || '').trim() : '';
+    }
+
+    function isAutocompleteField(select) {
+        var felement = select.closest('.felement');
+        return !!(felement && felement.getAttribute('data-fieldtype') === 'autocomplete');
+    }
+
+    function prepareAutocompleteSelect(select) {
+        var felement = select.closest('.felement');
+        if (!felement) {
+            return;
+        }
+        felement.querySelectorAll(
+            '.form-autocomplete-selection, .form-autocomplete-input, .form-autocomplete-suggestions, .form-autocomplete-downarrow, .form-autocomplete-no-selection'
+        ).forEach(function(node) {
+            node.remove();
+        });
+        select.classList.remove('d-none');
+        select.style.removeProperty('visibility');
+        select.style.removeProperty('display');
+        select.removeAttribute('aria-hidden');
+        select.removeAttribute('tabindex');
+        delete select.dataset.wamChoiceReady;
+        var existing = select.nextElementSibling;
+        if (existing && existing.classList.contains('wam-choice-select')) {
+            existing.remove();
+        }
+    }
+
+    function shouldEnhanceSelect(select) {
+        if (!select || select.tagName !== 'SELECT') {
+            return false;
+        }
+        if (select.dataset.wamChoiceReady === '1') {
+            return false;
+        }
+        if (select.multiple || (select.size && Number(select.size) > 1)) {
+            return false;
+        }
+        if (select.closest('.editor_atto, .tox, .filemanager, .filepicker')) {
+            return false;
+        }
+        if (select.dataset.region === 'choice-select') {
+            return false;
+        }
+        if (select.closest('[data-form-controls]') && !select.closest('.wam-choice-select')) {
+            // Moodle'ın kendi Eğitim biçimi choicedropdown'u.
+            return false;
+        }
+        if (select.nextElementSibling && select.nextElementSibling.classList.contains('wam-choice-select')) {
+            return false;
+        }
+        if (!select.options || select.options.length < 2 || select.options.length > 400) {
+            return false;
+        }
+        // Autocomplete tek seçim alanlarını (Departman vb.) aynı liste UI'sına çevir.
+        if (isAutocompleteField(select)) {
+            return select.options.length <= 40;
+        }
+        if (select.classList.contains('d-none') || select.getAttribute('aria-hidden') === 'true') {
+            return false;
+        }
+        return true;
+    }
+
+    function buildChoiceOption(option, selectId, selected) {
+        var row = el('div', {
+            className: 'd-flex flex-row align-items-start p-2 mb-1 position-relative rounded dropdown-item-outline'
+                + (selected ? ' border bg-primary-light selected' : ''),
+            'data-selected': selected ? '1' : '',
+            'data-selected-classes': 'border bg-primary-light selected'
+        });
+        var indicator = el('div', {className: 'option-select-indicator'}, [
+            el('span', {
+                className: selected ? '' : 'd-none',
+                'data-for': 'checkedIcon'
+            }, [
+                el('i', {
+                    className: 'icon fa fa-circle-check fa-fw',
+                    title: 'Seçili',
+                    role: 'img',
+                    'aria-label': 'Seçili'
+                })
+            ]),
+            el('span', {
+                className: selected ? 'd-none' : '',
+                'data-for': 'uncheckedIcon'
+            }, [
+                el('i', {
+                    className: 'icon fa-regular fa-circle fa-fw',
+                    'aria-hidden': 'true'
+                })
+            ])
+        ]);
+        var link = el('a', {
+            className: 'stretched-link text-wrap fw-bold text-dark' + (selected ? ' selected' : ''),
+            role: 'option',
+            'aria-selected': selected ? 'true' : 'false',
+            'data-value': option.value,
+            href: '#'
+        });
+        link.textContent = (option.textContent || '').trim();
+        var name = el('div', {className: 'option-name'}, [link]);
+        row.appendChild(indicator);
+        row.appendChild(name);
+        return row;
+    }
+
+    function syncChoiceSelect(select, root) {
+        var button = root.querySelector('[data-for="dropdowndialog_button"]');
+        var rows = root.querySelectorAll('.dropdown-item-outline');
+        var value = select.value;
+        var label = selectedOptionLabel(select);
+        if (button) {
+            button.textContent = label;
+            button.disabled = !!select.disabled;
+        }
+        rows.forEach(function(row) {
+            var link = row.querySelector('[role="option"]');
+            var selected = link && link.getAttribute('data-value') === value;
+            var selectedClasses = (row.getAttribute('data-selected-classes') || '').split(/\s+/).filter(Boolean);
+            selectedClasses.forEach(function(cls) {
+                row.classList.toggle(cls, !!selected);
+            });
+            row.setAttribute('data-selected', selected ? '1' : '');
+            if (link) {
+                link.setAttribute('aria-selected', selected ? 'true' : 'false');
+                link.classList.toggle('selected', !!selected);
+            }
+            var checked = row.querySelector('[data-for="checkedIcon"]');
+            var unchecked = row.querySelector('[data-for="uncheckedIcon"]');
+            if (checked) {
+                checked.classList.toggle('d-none', !selected);
+            }
+            if (unchecked) {
+                unchecked.classList.toggle('d-none', !!selected);
+            }
+        });
+    }
+
+    function enhanceSelect(select) {
+        if (!shouldEnhanceSelect(select)) {
+            return;
+        }
+        if (isAutocompleteField(select)) {
+            prepareAutocompleteSelect(select);
+        }
+        var selectId = select.id || nextId('wam-choice');
+        if (!select.id) {
+            select.id = selectId;
+        }
+        var buttonId = nextId('wam-choice-btn');
+        var list = el('div', {className: 'd-flex flex-column choicelist p-1', role: 'listbox'});
+        Array.prototype.forEach.call(select.options, function(option) {
+            if (option.disabled && option.value === '') {
+                return;
+            }
+            list.appendChild(buildChoiceOption(option, selectId, option.value === select.value && option.selected));
+        });
+        if (!list.children.length) {
+            return;
+        }
+        var menu = el('div', {
+            className: 'dropdown-menu dropdown-menu-start dialog-small',
+            'aria-labelledby': buttonId,
+            'data-for': 'dropdowndialog_dialog'
+        }, [
+            el('div', {className: 'p-2', 'data-for': 'dropdowndialog_content'}, [list])
+        ]);
+        var button = el('button', {
+            className: 'form-select dropdown-toggle',
+            type: 'button',
+            id: buttonId,
+            role: 'button',
+            'data-bs-toggle': 'dropdown',
+            'data-bs-auto-close': 'true',
+            'aria-haspopup': 'true',
+            'aria-expanded': 'false',
+            'data-for': 'dropdowndialog_button',
+            text: selectedOptionLabel(select)
+        });
+        if (select.disabled) {
+            button.disabled = true;
+        }
+        var root = el('div', {
+            className: 'dropdown wam-choice-select',
+            'data-form-controls': selectId,
+            'data-wam-choice-select': '1'
+        }, [button, menu]);
+
+        select.classList.add('d-none');
+        select.dataset.wamChoiceReady = '1';
+        select.setAttribute('aria-hidden', 'true');
+        select.tabIndex = -1;
+        select.insertAdjacentElement('afterend', root);
+
+        list.addEventListener('click', function(event) {
+            var link = event.target.closest('[role="option"]');
+            if (!link || !list.contains(link)) {
+                return;
+            }
+            event.preventDefault();
+            var next = link.getAttribute('data-value');
+            if (select.value !== next) {
+                select.value = next;
+                select.dispatchEvent(new Event('change', {bubbles: true}));
+                select.dispatchEvent(new Event('input', {bubbles: true}));
+            }
+            syncChoiceSelect(select, root);
+            if (window.bootstrap && window.bootstrap.Dropdown) {
+                var instance = window.bootstrap.Dropdown.getInstance(button);
+                if (instance) {
+                    instance.hide();
+                } else {
+                    button.click();
+                }
+            } else {
+                button.setAttribute('aria-expanded', 'false');
+                menu.classList.remove('show');
+                root.classList.remove('show');
+            }
+        });
+
+        select.addEventListener('change', function() {
+            syncChoiceSelect(select, root);
+        });
+        syncChoiceSelect(select, root);
+    }
+
+    function enhanceChoiceSelects(root) {
+        if (!body.classList.contains('wam-course-settings')) {
+            return;
+        }
+        var scope = root || document.querySelector('#region-main form.mform') || document;
+        scope.querySelectorAll('select.form-select, select.custom-select, .felement select').forEach(enhanceSelect);
+    }
+
+    function observeChoiceSelects() {
+        if (!body.classList.contains('wam-course-settings')) {
+            return;
+        }
+        var form = document.querySelector('#region-main form.mform');
+        if (!form || form.dataset.wamChoiceObserve === '1') {
+            return;
+        }
+        form.dataset.wamChoiceObserve = '1';
+        var timer = null;
+        var observer = new MutationObserver(function(mutations) {
+            var interesting = mutations.some(function(mutation) {
+                return Array.prototype.some.call(mutation.addedNodes || [], function(node) {
+                    return node.nodeType === 1 && (
+                        node.matches?.('select, .felement, .fitem, fieldset')
+                        || node.querySelector?.('select')
+                        || node.classList?.contains('form-autocomplete-selection')
+                        || node.classList?.contains('form-autocomplete-input')
+                    );
+                });
+            });
+            if (!interesting) {
+                return;
+            }
+            window.clearTimeout(timer);
+            timer = window.setTimeout(function() {
+                enhanceChoiceSelects(form);
+            }, 80);
+        });
+        observer.observe(form, {childList: true, subtree: true});
+    }
+
     function run() {
         labelCourseIndexToggle();
         injectCourseShortcuts();
         if (body.classList.contains('wam-course-participants')) {
             enhanceParticipants();
         }
+        enhanceChoiceSelects();
+        // Autocomplete AMD geç yüklenebilir; Departman alanını sonra da yakala.
+        window.setTimeout(function() {
+            enhanceChoiceSelects();
+        }, 400);
+        window.setTimeout(function() {
+            enhanceChoiceSelects();
+        }, 1200);
+        observeChoiceSelects();
     }
 
     if (document.readyState === 'loading') {

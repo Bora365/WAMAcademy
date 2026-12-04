@@ -51,20 +51,19 @@ class roles {
     }
 
     /**
-     * Eğitmenin kurs kaydı yönetmemesi için PREVENT yapılan yetkiler.
+     * Eğitmende kapalı kalan kayıt yetkileri.
      *
-     * İçerik, not ve video yetkilerine dokunulmaz.
+     * Katılımcı ekleme (enrol + yalnızca öğrenci rolü) ayrıca açılır.
+     * Eğitim oluşturma ve eğitmen atama bu rolde yoktur.
      *
      * @return string[]
      */
     public static function editingteacher_enrol_blocks(): array {
         return [
-            'enrol/manual:enrol',
             'enrol/manual:unenrol',
             'enrol/manual:manage',
             'enrol/manual:config',
             'moodle/course:enrolconfig',
-            'moodle/role:assign',
         ];
     }
 
@@ -194,6 +193,16 @@ class roles {
             }
             assign_capability($capability, CAP_PREVENT, (int)$teacher->id, $systemcontext->id, true);
         }
+        foreach (['enrol/manual:enrol', 'moodle/role:assign'] as $capability) {
+            if (!get_capability_info($capability)) {
+                continue;
+            }
+            assign_capability($capability, CAP_ALLOW, (int)$teacher->id, $systemcontext->id, true);
+        }
         $DB->delete_records('role_allow_assign', ['roleid' => (int)$teacher->id]);
+        $student = $DB->get_record('role', ['shortname' => 'student'], 'id', IGNORE_MISSING);
+        if ($student) {
+            core_role_set_assign_allowed((int)$teacher->id, (int)$student->id);
+        }
     }
 }

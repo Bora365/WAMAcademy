@@ -222,4 +222,202 @@ class course_videos {
         $nextcmid = $sectionvideos[$pos + 1];
         return \core_courseformat\formatactions::cm($course)->move_before($nextcmid, $cmid);
     }
+
+    /**
+     * Ana sayfa kartı: yayımlı video sayısı, toplam dakika, ödev ve sınav sayısı.
+     *
+     * PowerPoint, Word ve diğer dokümanlar videoya dahil edilmez.
+     *
+     * @param \stdClass $course
+     * @param int $userid
+     * @return array{videocount:int, minutes:int, hasduration:bool, assigncount:int, quizcount:int}
+     */
+    public static function card_facts(\stdClass $course, int $userid): array {
+        $modinfo = get_fast_modinfo($course, $userid);
+        $videos = 0;
+        $seconds = 0.0;
+        $knownduration = false;
+        $assigns = 0;
+        $quizzes = 0;
+
+        foreach ($modinfo->get_cms() as $cm) {
+            if (!empty($cm->deletioninprogress) || !$cm->uservisible) {
+                continue;
+            }
+            if ($cm->modname === 'assign') {
+                $assigns++;
+                continue;
+            }
+            if ($cm->modname === 'quiz') {
+                $quizzes++;
+                continue;
+            }
+            if ($cm->modname !== 'resource' || (int)$cm->visible !== 1 || !self::is_mp4_resource($cm)) {
+                continue;
+            }
+            $videos++;
+            $length = self::resource_duration_seconds($cm);
+            if ($length > 0) {
+                $seconds += $length;
+                $knownduration = true;
+            }
+        }
+
+        return [
+            'videocount' => $videos,
+            'minutes' => $knownduration ? max(1, (int)round($seconds / 60)) : 0,
+            'hasduration' => $knownduration,
+            'assigncount' => $assigns,
+            'quizcount' => $quizzes,
+        ];
+    }
+
+    /**
+     * Video dosyasının süresi (saniye). İzleme kaydı, dosya okunamazsa yedektir.
+     *
+     * @param \cm_info|\stdClass $cm
+     * @return float
+     */
+    public static function resource_duration_seconds($cm): float {
+        global $DB;
+
+        $cmid = (int)($cm->id ?? 0);
+        if ($cmid <= 0) {
+            return 0.0;
+        }
+        $modcontext = \context_module::instance($cmid, IGNORE_MISSING);
+        if (!$modcontext) {
+            return 0.0;
+        }
+        $fs = get_file_storage();
+        $files = $fs->get_area_files(
+            $modcontext->id,
+            'mod_resource',
+            'content',
+            0,
+            'sortorder DESC, id ASC',
+            false
+        );
+        $file = $files ? reset($files) : null;
+        if ($file && self::is_allowed_video_file($file)) {
+            $path = $fs->get_file_system()->get_local_path_from_storedfile($file, false);
+            if (is_string($path) && is_readable($path)) {
+                $seconds = self::container_duration_seconds($path);
+                if ($seconds > 0) {
+                    return $seconds;
+                }
+            }
+        }
+
+        $fallback = $DB->get_field_sql(
+            "SELECT MAX(duration) FROM {local_wamakademi_progress} WHERE cmid = :cmid AND duration > 0",
+            ['cmid' => $cmid]
+        );
+        return $fallback ? (float)$fallback : 0.0;
+    }
+
+    /**
+     * MP4/MOV mvhd kutusundan süre okur. Dosyanın tamamını belleğe almaz.
+     *
+     * @param string $path
+     * @return float
+     */
+    public static function container_duration_seconds(string $path): float {
+        $fh = @fopen($path, 'rb');
+        if (!$fh) {
+            return 0.0;
+        }
+        $size = (int)@filesize($path);
+        $seconds = $size > 16 ? self::find_mvhd_duration($fh, 0, $size, 0) : 0.0;
+        fclose($fh);
+        return $seconds;
+    }
+
+    /**
+     * @param resource $fh
+     * @param int $start
+     * @param int $end
+     * @param int $depth
+     * @return float
+     */
+    private static function find_mvhd_duration($fh, int $start, int $end, int $depth): float {
+        $pos = $start;
+        while ($pos + 8 <= $end && $depth < 8) {
+            fseek($fh, $pos);
+            $header = fread($fh, 8);
+            if ($header === false || strlen($header) < 8) {
+                break;
+            }
+            $boxsize = unpack('N', substr($header, 0, 4))[1];
+            $type = substr($header, 4, 4);
+            $head = 8;
+            if ($boxsize === 1 && $pos + 16 <= $end) {
+                $extended = fread($fh, 8);
+                if ($extended === false || strlen($extended) < 8) {
+                    break;
+                }
+                $hi = unpack('N', substr($extended, 0, 4))[1];
+                $lo = unpack('N', substr($extended, 4, 4))[1];
+                $boxsize = ($hi * 4294967296) + $lo;
+                $head = 16;
+            } else if ($boxsize === 0) {
+                $boxsize = $end - $pos;
+            }
+            if ($boxsize < $head) {
+                break;
+            }
+            $next = $pos + $boxsize;
+            if ($type === 'mvhd') {
+                return self::read_mvhd_duration($fh, $pos + $head);
+            }
+            if ($type === 'moov') {
+                $found = self::find_mvhd_duration($fh, $pos + $head, min($next, $end), $depth + 1);
+                if ($found > 0) {
+                    return $found;
+                }
+            }
+            if ($next <= $pos) {
+                break;
+            }
+            $pos = $next;
+        }
+        return 0.0;
+    }
+
+    /**
+     * @param resource $fh
+     * @param int $offset
+     * @return float
+     */
+    private static function read_mvhd_duration($fh, int $offset): float {
+        fseek($fh, $offset);
+        $version = fread($fh, 1);
+        if ($version === false || $version === '') {
+            return 0.0;
+        }
+        if (ord($version) === 1) {
+            fseek($fh, $offset + 20);
+            $scaleb = fread($fh, 4);
+            $hib = fread($fh, 4);
+            $lob = fread($fh, 4);
+            if ($scaleb === false || $hib === false || $lob === false) {
+                return 0.0;
+            }
+            $timescale = unpack('N', $scaleb)[1];
+            $duration = (unpack('N', $hib)[1] * 4294967296) + unpack('N', $lob)[1];
+        } else {
+            fseek($fh, $offset + 12);
+            $scaleb = fread($fh, 4);
+            $durb = fread($fh, 4);
+            if ($scaleb === false || $durb === false) {
+                return 0.0;
+            }
+            $timescale = unpack('N', $scaleb)[1];
+            $duration = unpack('N', $durb)[1];
+        }
+        if ($timescale <= 0) {
+            return 0.0;
+        }
+        return $duration / $timescale;
+    }
 }

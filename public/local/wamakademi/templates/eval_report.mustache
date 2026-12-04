@@ -7,16 +7,21 @@
     <header class="wam-report__header">
         <div class="wam-report__heading">
             <p class="wam-report__eyebrow">
-                <a href="{{courseurl}}">{{coursename}}</a>
-                · <a href="{{backurl}}">{{#str}} reportcoursetab, local_wamakademi {{/str}}</a>
+                <a href="{{backurl}}">{{#str}} reportcustomheading, local_wamakademi {{/str}}</a>
+                · <a href="{{courseurl}}">{{coursename}}</a>
             </p>
-            <h1 class="wam-report__title">{{#str}} evalreportheading, local_wamakademi {{/str}}</h1>
-            <p class="wam-report__lead">{{#str}} evalreportscope, local_wamakademi {{/str}}</p>
+            <h1 class="wam-report__title">{{coursename}}</h1>
+            <p class="wam-report__lead">{{#str}} evalreportpicklead, local_wamakademi {{/str}}</p>
         </div>
     </header>
 
+    <nav class="wam-eval-report__kinds" aria-label="{{#str}} evalreportkindlabel, local_wamakademi {{/str}}">
+        <a class="wam-eval-report__kind{{#isassign}} is-active{{/isassign}}" href="{{assignurl}}">{{#str}} navassignments, local_wamakademi {{/str}}</a>
+        <a class="wam-eval-report__kind{{#isquiz}} is-active{{/isquiz}}" href="{{quizurl}}">{{#str}} navquizzes, local_wamakademi {{/str}}</a>
+    </nav>
+
     {{^hasactivities}}
-    <p class="wam-report__empty">{{#str}} evalreportnoactivities, local_wamakademi {{/str}}</p>
+    <p class="wam-report__empty">{{emptylabel}}</p>
     {{/hasactivities}}
 
     {{#hasactivities}}

@@ -30,6 +30,9 @@
         <a class="wam-report__tab{{#isassignments}} is-active{{/isassignments}}" href="{{assignmentsurl}}">
             {{#str}} reporttabassignments, local_wamakademi {{/str}}
         </a>
+        <a class="wam-report__tab{{#isquizzes}} is-active{{/isquizzes}}" href="{{quizzesurl}}">
+            {{#str}} reporttabquizzes, local_wamakademi {{/str}}
+        </a>
     </nav>
 
     {{#hassummary}}
@@ -235,6 +238,42 @@
                 </table>
             </div>
             {{/isassignments}}
+
+            {{#isquizzes}}
+            <div class="wam-report__table-wrap">
+                <table class="wam-report__table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}} reportparticipant, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} reportquiz, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} reportstatus, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} reportquizclose, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} reportquizfinished, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} reportquizattempts, local_wamakademi {{/str}}</th>
+                            <th scope="col">{{#str}} reportgrade, local_wamakademi {{/str}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#rows}}
+                            <tr>
+                                <td>
+                                    <div class="wam-report__person">
+                                        <strong>{{fullname}}</strong>
+                                        <span>{{email}}</span>
+                                    </div>
+                                </td>
+                                <td>{{quizname}}</td>
+                                <td><span class="wam-report__badge wam-report__badge--{{state}}">{{statelabel}}</span></td>
+                                <td>{{closedatefmt}}</td>
+                                <td>{{finishedatfmt}}</td>
+                                <td>{{attempts}}</td>
+                                <td>{{grade}}</td>
+                            </tr>
+                        {{/rows}}
+                    </tbody>
+                </table>
+            </div>
+            {{/isquizzes}}
         </div>
 
         {{#hascharts}}
@@ -264,5 +303,8 @@
         {{#isassignments}}
             <p class="wam-report__empty">{{#str}} reportemptyassign, local_wamakademi {{/str}}</p>
         {{/isassignments}}
+        {{#isquizzes}}
+            <p class="wam-report__empty">{{#str}} reportemptyquiz, local_wamakademi {{/str}}</p>
+        {{/isquizzes}}
     {{/hasrows}}
 </div>
